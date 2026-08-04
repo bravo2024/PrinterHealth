@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 from src.data import fetch_ambient_temp, make_synthetic
-from src.model import fit_and_evaluate, forecast_next
+from src.model import fit_and_evaluate, forecast_next, walk_forward_residuals
 
 st.set_page_config(page_title="PrinterHealth | Predictive Maintenance",
                    layout="wide", page_icon="🖨")
@@ -54,15 +54,7 @@ def _residuals(key: tuple, n: int = 80):
     s = np.asarray(key, float)
     if len(s) < 35:
         return np.zeros(1)
-    m, _ = fit_and_evaluate({"series": s})
-    start = max(29, len(s) - n)
-    out = []
-    for t in range(start, len(s)):
-        try:
-            out.append(float(s[t]) - forecast_next(m, list(s[:t]), step_index=t))
-        except Exception:
-            pass
-    return np.asarray(out) if out else np.zeros(1)
+    return walk_forward_residuals(s)[-n:]
 
 @st.cache_data(show_spinner="Generating forecast...")
 def _forecast(key: tuple, h: int):

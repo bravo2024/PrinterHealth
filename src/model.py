@@ -92,3 +92,27 @@ def forecast_next(model_dict, series=None, step_index=None):
     f = [s[-l] for l in model_dict["lags"]] + _cyclic_features(step_index)
     f_scaled = model_dict["scaler"].transform(np.array([f]))
     return float(model_dict["model"].predict(f_scaled)[0])
+
+
+def walk_forward_residuals(s, min_train=110):
+    """One-step-ahead residuals from an expanding-window walk-forward fit.
+
+    Each residual at time t is produced by a model fitted ONLY on data
+    strictly before t, so the residual distribution used to build
+    bootstrap prediction intervals is genuinely out-of-sample. Fitting a
+    single model on the full series and then evaluating it on past points
+    would return in-sample errors and make the intervals optimistically
+    narrow (Hastie, Tibshirani, Friedman, ESL 3rd ed., Sec 8.2).
+    """
+    s = np.asarray(s, float)
+    out = []
+    start = max(min_train, max(LAGS) + 1)
+    for t in range(start, len(s)):
+        try:
+            m, _ = fit_and_evaluate({"series": s[:t]})
+            res = float(s[t]) - forecast_next(m, list(s[:t]), step_index=t)
+            if np.isfinite(res):
+                out.append(res)
+        except Exception:
+            continue
+    return np.asarray(out)
